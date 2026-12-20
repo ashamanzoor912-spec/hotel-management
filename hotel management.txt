@@ -1,0 +1,286 @@
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define TOTAL_ROOMS 10
+#define FILE_NAME "hotel_records.txt"
+
+struct Customer {
+    int roomNumber;
+    char name[50];
+    char phone[20];
+    int days;
+    int checkedIn;
+};
+
+struct Customer customers[TOTAL_ROOMS];
+
+// Initialize rooms
+void initializeRooms() {
+    for (int i = 0; i < TOTAL_ROOMS; i++) {
+        customers[i].roomNumber = i + 1;
+        customers[i].name[0] = '\0';
+        customers[i].phone[0] = '\0';
+        customers[i].days = 0;
+        customers[i].checkedIn = 0;
+    }
+}
+
+// Save records to file
+void saveRecords() {
+    FILE *fp = fopen(FILE_NAME, "w");
+
+    if (fp == NULL) {
+        printf("Error saving records!\n");
+        return;
+    }
+
+    for (int i = 0; i < TOTAL_ROOMS; i++) {
+        if (customers[i].name[0] != '\0') {
+            fprintf(fp, "%d|%s|%s|%d|%d\n",
+                    customers[i].roomNumber,
+                    customers[i].name,
+                    customers[i].phone,
+                    customers[i].days,
+                    customers[i].checkedIn);
+        }
+    }
+
+    fclose(fp);
+}
+
+// Load saved records
+void loadRecords() {
+    FILE *fp = fopen(FILE_NAME, "r");
+
+    if (fp == NULL)
+        return;
+
+    int room, days, status;
+    char name[50], phone[20];
+
+    while (fscanf(fp, "%d|%49[^|]|%19[^|]|%d|%d\n",
+                  &room, name, phone, &days, &status) == 5) {
+
+        if (room >= 1 && room <= TOTAL_ROOMS) {
+            int i = room - 1;
+
+            customers[i].roomNumber = room;
+            strcpy(customers[i].name, name);
+            strcpy(customers[i].phone, phone);
+            customers[i].days = days;
+            customers[i].checkedIn = status;
+        }
+    }
+
+    fclose(fp);
+}
+
+// Display available rooms
+void checkAvailability() {
+    printf("\n--- ROOM AVAILABILITY ---\n");
+
+    for (int i = 0; i < TOTAL_ROOMS; i++) {
+        printf("Room %d: %s\n",
+               i + 1,
+               customers[i].name[0] == '\0'
+               ? "Available" : "Booked");
+    }
+}
+
+// Book a room
+void bookRoom() {
+    int room;
+
+    checkAvailability();
+
+    printf("\nEnter room number: ");
+    scanf("%d", &room);
+
+    if (room < 1 || room > TOTAL_ROOMS) {
+        printf("Invalid room number!\n");
+        return;
+    }
+
+    int i = room - 1;
+
+    if (customers[i].name[0] != '\0') {
+        printf("Room is already booked!\n");
+        return;
+    }
+
+    printf("Enter customer name: ");
+    scanf(" %49[^\n]", customers[i].name);
+
+    printf("Enter phone number: ");
+    scanf("%19s", customers[i].phone);
+
+    printf("Enter number of days: ");
+    scanf("%d", &customers[i].days);
+
+    if (customers[i].days <= 0) {
+        printf("Invalid number of days!\n");
+        customers[i].name[0] = '\0';
+        return;
+    }
+
+    customers[i].checkedIn = 0;
+
+    saveRecords();
+
+    printf("\nRoom booked successfully!\n");
+}
+
+// Check in customer
+void checkIn() {
+    int room;
+
+    printf("\nEnter room number: ");
+    scanf("%d", &room);
+
+    if (room < 1 || room > TOTAL_ROOMS ||
+        customers[room - 1].name[0] == '\0') {
+        printf("No booking found!\n");
+        return;
+    }
+
+    if (customers[room - 1].checkedIn) {
+        printf("Customer is already checked in!\n");
+        return;
+    }
+
+    customers[room - 1].checkedIn = 1;
+
+    saveRecords();
+
+    printf("Customer checked in successfully!\n");
+}
+
+// Display customer records
+void customerRecords() {
+    printf("\n--- CUSTOMER RECORDS ---\n");
+
+    int found = 0;
+
+    for (int i = 0; i < TOTAL_ROOMS; i++) {
+        if (customers[i].name[0] != '\0') {
+            printf("\nRoom Number: %d\n",
+                   customers[i].roomNumber);
+            printf("Customer Name: %s\n",
+                   customers[i].name);
+            printf("Phone: %s\n",
+                   customers[i].phone);
+            printf("Days: %d\n",
+                   customers[i].days);
+            printf("Status: %s\n",
+                   customers[i].checkedIn
+                   ? "Checked In" : "Booked");
+            found = 1;
+        }
+    }
+
+    if (!found)
+        printf("No customer records found!\n");
+}
+
+// Check out and generate bill
+void checkOut() {
+    int room;
+    float rate = 2000.0;
+
+    printf("\nEnter room number: ");
+    scanf("%d", &room);
+
+    if (room < 1 || room > TOTAL_ROOMS ||
+        customers[room - 1].name[0] == '\0') {
+        printf("No booking found!\n");
+        return;
+    }
+
+    int i = room - 1;
+
+    if (!customers[i].checkedIn) {
+        printf("Customer has not checked in!\n");
+        return;
+    }
+
+    float total = customers[i].days * rate;
+
+    printf("\n======= HOTEL BILL =======\n");
+    printf("Customer: %s\n", customers[i].name);
+    printf("Room Number: %d\n", room);
+    printf("Total Days: %d\n", customers[i].days);
+    printf("Rate Per Day: Rs. %.2f\n", rate);
+    printf("--------------------------\n");
+    printf("Total Bill: Rs. %.2f\n", total);
+    printf("==========================\n");
+
+    printf("Thank you for staying with us!\n");
+
+    // Release room
+    customers[i].name[0] = '\0';
+    customers[i].phone[0] = '\0';
+    customers[i].days = 0;
+    customers[i].checkedIn = 0;
+
+    saveRecords();
+
+    printf("Check-out completed. Room is now available.\n");
+}
+
+// Main menu
+int main() {
+    int choice;
+
+    initializeRooms();
+    loadRecords();
+
+    do {
+        printf("\n\n================================\n");
+        printf("      HOTEL MANAGEMENT SYSTEM   \n");
+        printf("================================\n");
+        printf("1. Book a Room\n");
+        printf("2. Check Room Availability\n");
+        printf("3. Customer Check-In\n");
+        printf("4. Customer Check-Out & Billing\n");
+        printf("5. View Customer Records\n");
+        printf("6. Exit\n");
+        printf("================================\n");
+
+        printf("Enter your choice: ");
+        scanf("%d", &choice);
+
+        switch (choice) {
+            case 1:
+                bookRoom();
+                break;
+
+            case 2:
+                checkAvailability();
+                break;
+
+            case 3:
+                checkIn();
+                break;
+
+            case 4:
+                checkOut();
+                break;
+
+            case 5:
+                customerRecords();
+                break;
+
+            case 6:
+                printf("Thank you for using Hotel Management System!\n");
+                break;
+
+            default:
+                printf("Invalid choice! Try again.\n");
+        }
+
+    } while (choice != 6);
+
+    return 0;
+}
